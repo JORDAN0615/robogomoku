@@ -41,7 +41,7 @@ The caption at the bottom ("第 7 手 小黑：連成四顆，兩頭都空": mov
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     cam["Top camera<br/>finds the stones"] --> ref["Referee program<br/>rules, 5 cells, winner"]
     ref -->|board and 5 cells| llm["Language model<br/>one per side"]
     llm -->|one cell, one line| arm["Arm controller<br/>pick and place"]
@@ -74,7 +74,7 @@ The referee keeps the rules and refuses any cell that is not on the list, so the
 GR00T is meant to replace the arm controller only. The camera, the referee and the language models stay as they are.
 
 ```mermaid
-flowchart LR
+flowchart TB
     rec["Program-controlled arm<br/>random boards"] --> filt["Filter<br/>keeps clean placements"]
     filt --> data["221 demonstrations<br/>two views, hand, commands"]
     data --> ft["Fine-tuning<br/>GR00T N1.7"]
