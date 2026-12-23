@@ -90,16 +90,27 @@ flowchart TB
 
 ### How GR00T and the program share one move
 
-| Phase | GR00T | Program |
-|---|---|---|
-| Before | | Finds the stone with the top camera, draws the two circles |
-| Reach | Moves the hand to the stone | Pulls the hand to the centre once it is low and within 3 cm, more strongly the lower it gets |
-| Grip | Decides when | Takes over for about 0.8 seconds: lowers the hand to the right height, closes the fingers, hands back control |
-| Carry | Lifts the stone and moves it to the cell | |
-| Release | Lowers the stone and decides when to let go | Pulls the hand to the centre of the cell in the same way |
-| After | | Moves the hand away and checks the board |
+```mermaid
+sequenceDiagram
+    participant G as GR00T N1.7
+    participant P as Program
+    Note over P: Finds the stone, circles it<br/>and the target cell
+    P->>G: two camera views
+    Note over G: Moves the hand<br/>to the stone
+    Note over P: At the same time:<br/>helps centre on the stone
+    Note over G: Decides when to grip
+    G->>P: grip now
+    Note over P: Lowers the hand, closes<br/>the fingers (about 0.8 s)
+    P->>G: hands back control
+    Note over G: Lifts the stone, moves it<br/>to the cell, lowers it
+    Note over P: At the same time:<br/>helps centre on the cell
+    Note over G: Decides when to let go
+    Note over P: Moves the hand away,<br/>checks the board
+```
 
-They work in a loop of 0.4 seconds. GR00T gets the two views, the hand position, the finger opening and the distance to both circles, and predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first 4, corrected if the hand is close, and then GR00T looks again. It is not told about the corrections; it carries on from what it sees. The program also keeps the wrist pointing down.
+The program's two centring steps happen while GR00T is moving the arm. They start once the hand is low and within 3 cm of the stone or the cell, and the pull towards the centre gets stronger the lower the hand is.
+
+GR00T and the program work in a loop of 0.4 seconds. GR00T gets the two views, the hand position, the finger opening and the distance to both circles, and predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first 4, corrected if the hand is close, and then GR00T looks again. It is not told about the corrections; it carries on from what it sees. The program also keeps the wrist pointing down.
 
 ### Tests
 
