@@ -6,7 +6,7 @@
 
 Black is Qwen3.8 27B, white is Qwen3 4B. Black wins on move 9. The preview shows moves 1–2 and 7–9; [download the whole game (720p MP4, 3 MB)](media/match.mp4?raw=true).
 
-**[GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) is now trained to move the arms.** In its latest test it placed 16 of 16 stones, with a program helping over the last 3 cm. The film shows an earlier game, from before GR00T was trained, when a program still moved the arms.
+**[GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) is now trained to move the arms.** It has placed all 17 stones of a full game without a retry, with a program helping over the last 3 cm. Without that help it placed 3 of 16 stones in a test. The film shows an earlier game, from before GR00T was trained, when a program still moved the arms.
 
 The film runs at 2× simulation time. The simulation is paused while a model thinks, and those pauses are not shown. The arm maker's marks are painted over.
 
@@ -108,9 +108,12 @@ A test counts a stone as placed if it lands flat within 10 mm of its cell withou
 | Version | Demonstrations | Program's help | Placed |
 |---|---|---|---|
 | First | 221 | No | 0 of 16 |
+| Second | 608 | No | 3 of 16, 5.2 to 7.7 mm off |
 | Second | 608 | Yes | 16 of 16, at most 2.1 mm off |
 
-The two rows do not show what training alone achieved: the second version had more demonstrations, the program's help and the distance to both circles, which the first did not get. How well it does without the help has not been measured fairly yet. The 16 of 16 is the latest test, after several rounds of tuning on some of the same boards.
+The last two rows use the same model on the same 16 boards, so the difference between them is the program's help. Without it, 8 stones were never picked up, 4 landed more than 10 mm off and 1 did not lie flat. The help had already been tuned on 8 of these 16 boards.
+
+The first version is not a like-for-like comparison: it was tested on other boards and did not get the distance to both circles.
 
 ## Results
 
@@ -121,12 +124,13 @@ The two rows do not show what training alone achieved: the second version had mo
 | 3 (film above) | Qwen3.8 27B, thinking | Qwen3 4B | 9 | Black | 2.7 mm | 0 |
 | 4 | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 23 | Black | 2.2 mm | 0 |
 | 5 | Claude Opus 5.6, thinking | Gemini 4 Neon, thinking | 54 | Draw | not measured | 0 |
+| 6 (GR00T) | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 17 | Black | 8.8 mm | 0 |
 
-Games 1 to 5 were played before GR00T was trained, with a program moving the arms.
+A program moved the arms in games 1 to 5, before GR00T was trained. GR00T moved them in game 6, with the program's help.
 
 The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step.
 
-Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 5 use the 5 mixed cells described above.
+Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 6 use the 5 mixed cells described above.
 
 One or two games are too few to say that one model plays better than another. The conditions were not equal either: black always moves first, Qwen3.8 27B could think for up to 1500 tokens a move, Nemotron for up to 4000, and Qwen3 4B did not think at all. In game 5 both models ran at high thinking effort.
 
@@ -134,10 +138,12 @@ In game 4, white overlooked a cell it had to block on move 22, and black won on 
 
 Game 5 ended when the stones ran out: each side has 27. By then neither side had more than two stones in any line that could still become five. Neither missed a win or a cell it had to block. White's moves 50 and 54 were not its own: the model ran past its 140-second limit twice in a row, so the program picked one of the 5 cells at random.
 
+In game 6 GR00T placed every stone, and the program never had to take over a whole move. The largest error was on move 11: the right cell, but 8.8 mm off, more than in the 16-board test. The program lowered the hand before every grip, by 9.5 mm on average and 14.0 mm at most. Its centring corrections averaged 3.9 mm and reached 19.7 mm. This was the second start: in the first, GR00T's first 5 tries failed, so the run was stopped and the step that lowers the hand before gripping was added.
+
 ## Limits
 
 - Simulation only.
-- GR00T has not finished a full game yet, and it needs the program's help over the last 3 cm.
+- GR00T needs the program's help over the last 3 cm, and it has played only one full game.
 - The positions of the board, the camera and the arm bases are given.
 - The simulator's true stone positions are used for two things: scoring afterwards and filtering the training demonstrations. They never steer the arms.
 - The 5 cells always include the program's best one or two, so the model chooses a move but does not search for one.
@@ -145,7 +151,7 @@ Game 5 ended when the stones ran out: each side has 27. By then neither side had
 
 ## Next
 
-- A full game with GR00T moving the arms, and a new film of it
+- A film of the game GR00T played
 - GR00T places the stones without the program's help
 
 ## Credits
