@@ -61,13 +61,13 @@ One move goes like this:
 |---|---|---|
 | Finding stones, reading the board | Program | Colour and size of each blob in one overhead image |
 | Listing the 5 cells | Program | A small gomoku scorer |
-| Choosing the cell, writing the line | Language model | [Qwen](https://github.com/QwenLM) or Nemotron, running locally; the 27B model on [vLLM](https://docs.vllm.ai/) |
+| Choosing the cell, writing the line | Language model | [Qwen](https://github.com/QwenLM) and Nemotron, self-hosted; Claude Opus and Gemini as cloud services |
 | Moving the arm | Program | Damped least squares inverse kinematics, 120 times a second |
 | Rules, checking each move, retries | Program | Plain rules, compared with what the camera reads |
 | Captions in the film | Program | Drawn afterwards from the game's event log |
 | Physics and images | Simulator | [NVIDIA Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/index.html) 6.0.1 |
 
-The referee keeps the rules and refuses any cell that is not on the list, so the language model cannot make an illegal move.
+The referee keeps the rules and refuses any cell that is not on the list, so the language model cannot make an illegal move. If a model gives no usable answer twice in a row, the program picks one of the 5 cells at random and the caption says so.
 
 ## GR00T: learning to place the stones (in progress)
 
@@ -96,12 +96,17 @@ flowchart LR
 | 2 | Qwen3.8 27B, thinking | Qwen3 4B | 11 | Black | 2.1 mm | 0 |
 | 3 (film above) | Qwen3.8 27B, thinking | Qwen3 4B | 9 | Black | 2.7 mm | 0 |
 | 4 | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 23 | Black | 2.2 mm | 0 |
+| 5 | Claude Opus 5.6, thinking | Gemini 4 Neon, thinking | 54 | Draw | not measured | 0 |
 
-The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game.
+The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step.
 
-Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 4 use the 5 mixed cells described above.
+Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 5 use the 5 mixed cells described above.
 
-One or two games are too few to say that one model plays better than another. The conditions were not equal either: black always moves first, black could think for up to 1500 tokens a move, Nemotron for up to 4000, and Qwen3 4B did not think at all. In game 4, white overlooked a cell it had to block on move 22, and black won on the next move.
+One or two games are too few to say that one model plays better than another. The conditions were not equal either: black always moves first, Qwen3.8 27B could think for up to 1500 tokens a move, Nemotron for up to 4000, and Qwen3 4B did not think at all. In game 5 both models ran at high thinking effort.
+
+In game 4, white overlooked a cell it had to block on move 22, and black won on the next move.
+
+Game 5 ended when the stones ran out: each side has 27. By then neither side had more than two stones in any line that could still become five. Neither missed a win or a cell it had to block. White's moves 50 and 54 were not its own: the model ran past its 140-second limit twice in a row, so the program picked one of the 5 cells at random.
 
 ## Limits
 
@@ -121,4 +126,4 @@ One or two games are too few to say that one model plays better than another. Th
 
 Built by Jordan Tseng, after [RoboPoly](https://github.com/JORDAN0615/robopoly), where two mobile robots play Monopoly.
 
-Isaac Sim, GR00T and Nemotron are NVIDIA technologies; Qwen and vLLM are open-source projects. Other third-party components belong to their respective owners.
+Isaac Sim, GR00T and Nemotron are NVIDIA technologies; Qwen is an open-weight model family. Other third-party components belong to their respective owners.
