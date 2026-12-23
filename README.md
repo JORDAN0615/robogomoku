@@ -6,7 +6,7 @@
 
 Black is Qwen3.8 27B, white is Qwen3 4B. Black wins on move 9. The preview shows moves 1–2 and 7–9; [download the whole game (720p MP4, 3 MB)](media/match.mp4?raw=true).
 
-**The arms in this film are driven by a program, not by a learned model.** Teaching [GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) to place the stones is still in progress, and it has not placed one successfully yet.
+**[GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) is now trained to move the arms.** In its latest test it placed 16 of 16 stones, with a program helping over the last 3 cm. The film shows an earlier game, from before GR00T was trained, when a program still moved the arms.
 
 The film runs at 2× simulation time. The simulation is paused while a model thinks, and those pauses are not shown. The arm maker's marks are painted over.
 
@@ -44,7 +44,7 @@ The caption at the bottom ("第 7 手 小黑：連成四顆，兩頭都空": mov
 flowchart TB
     cam["Top camera<br/>finds the stones"] --> ref["Referee program<br/>rules, 5 cells, winner"]
     ref -->|board and 5 cells| llm["Language model<br/>one per side"]
-    llm -->|one cell, one line| arm["Arm controller<br/>pick and place"]
+    llm -->|one cell, one line| arm["GR00T N1.7<br/>picks and places"]
     arm --> sim["Isaac Sim"]
     sim --> cam
 ```
@@ -54,39 +54,63 @@ One move goes like this:
 1. **Look.** A camera above the table finds the stones with plain image processing. One camera is enough to locate them, because the height of the board and the thickness of a stone are known.
 2. **Offer.** The program lists 5 empty cells: the one or two it rates best, mixed with weaker ones, in random order. The model gets no ranking and no reasons.
 3. **Choose.** The model whose turn it is reads the board as text, picks one of the 5 cells and writes one short line.
-4. **Move.** The arm picks up the next stone from its tray and places it. A fixed routine sets the path, and inverse kinematics turns it into joint motion.
-5. **Check.** The camera reads the whole board again. If it does not match the expected position, the arm tries again, up to 5 times in total. Then the referee looks for five in a row.
+4. **Move.** GR00T picks up the next stone from the tray and places it. A program helps over the last 3 cm, and inverse kinematics turns the hand positions into joint motion.
+5. **Check.** The camera reads the whole board again. If it does not match the expected position, the arm tries again, up to 5 times in total: GR00T gets the first 3 tries, then a program takes over. Then the referee looks for five in a row.
 
 | Part | Done by | Approach |
 |---|---|---|
 | Finding stones, reading the board | Program | Colour and size of each blob in one overhead image |
 | Listing the 5 cells | Program | A small gomoku scorer |
 | Choosing the cell, writing the line | Language model | [Qwen](https://github.com/QwenLM) and Nemotron, self-hosted; Claude Opus and Gemini as cloud services |
-| Moving the arm | Program | Damped least squares inverse kinematics, 120 times a second |
+| Picking up and placing the stone | GR00T N1.7 | Fine-tuned on demonstrations, see below |
+| Centring the hand at the end, closing the fingers | Program | Uses the stone's position from the top camera |
+| Joint motion | Program | Damped least squares inverse kinematics, 120 times a second |
 | Rules, checking each move, retries | Program | Plain rules, compared with what the camera reads |
 | Captions in the film | Program | Drawn afterwards from the game's event log |
 | Physics and images | Simulator | [NVIDIA Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/6.0.1/index.html) 6.0.1 |
 
 The referee keeps the rules and refuses any cell that is not on the list, so the language model cannot make an illegal move. If a model gives no usable answer twice in a row, the program picks one of the 5 cells at random and the caption says so.
 
-## GR00T: learning to place the stones (in progress)
+## GR00T: how it learned to place the stones
 
-GR00T is meant to replace the arm controller only. The camera, the referee and the language models stay as they are.
+GR00T only moves the arms. The camera, the referee and the language models work the same with or without it.
 
 ```mermaid
 flowchart TB
     rec["Program-controlled arm<br/>random boards"] --> filt["Filter<br/>keeps clean placements"]
-    filt --> data["221 demonstrations<br/>two views, hand, commands"]
+    filt --> data["608 demonstrations<br/>two views, hand, commands"]
     data --> ft["Fine-tuning<br/>GR00T N1.7"]
-    ft --> test["Test in Isaac Sim<br/>0 of 16 so far"]
+    ft --> test["Test in Isaac Sim<br/>16 of 16, with help"]
 ```
 
-1. **Record.** The program-controlled arm places stones on random boards. Ten times a second, a front view, a wrist view, the hand position, the finger opening and the command are saved.
+1. **Record.** A program-controlled arm places stones on random boards. Ten times a second, a front view, a wrist view, the hand position, the finger opening and the command are saved.
 2. **Filter.** A demonstration is kept only if the stone lands flat within 5 mm of its cell and no other stone moves more than 2 mm.
 3. **Mark.** Both views get a green circle around the stone to pick up and a red circle on the target cell, so GR00T only has to learn the movement, not the game. The top camera supplies the stone's position.
-4. **Fine-tune.** Only the action part of GR00T is trained; its vision and language parts stay unchanged. The first run used 221 demonstrations and 6000 steps.
-5. **Run.** From the two views, the hand position and the finger opening, the model predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first few, then the model looks again. A program keeps the wrist pointing down and smooths the path.
-6. **Test.** A stone counts if it lands flat within 10 mm of its cell without pushing another stone 5 mm or more. The first version has placed 0 of 16 in three tests (10, 2 and 4 tries). In the first test it moved one stone, which ended up 105 mm from its cell, and never picked up the other nine.
+4. **Fine-tune.** Only the action part of GR00T is trained; its vision and language parts stay unchanged. The training runs for 6000 steps.
+
+### How GR00T and the program share one move
+
+| Phase | GR00T | Program |
+|---|---|---|
+| Before | | Finds the stone with the top camera, draws the two circles |
+| Reach | Moves the hand to the stone | Pulls the hand to the centre once it is low and within 3 cm, more strongly the lower it gets |
+| Grip | Decides when | Takes over for about 0.8 seconds: lowers the hand to the right height, closes the fingers, hands back control |
+| Carry | Lifts the stone and moves it to the cell | |
+| Release | Lowers the stone and decides when to let go | Pulls the hand to the centre of the cell in the same way |
+| After | | Moves the hand away and checks the board |
+
+They work in a loop of 0.4 seconds. GR00T gets the two views, the hand position, the finger opening and the distance to both circles, and predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first 4, corrected if the hand is close, and then GR00T looks again. It is not told about the corrections; it carries on from what it sees. The program also keeps the wrist pointing down.
+
+### Tests
+
+A test counts a stone as placed if it lands flat within 10 mm of its cell without pushing another stone 5 mm or more.
+
+| Version | Demonstrations | Program's help | Placed |
+|---|---|---|---|
+| First | 221 | No | 0 of 16 |
+| Second | 608 | Yes | 16 of 16, at most 2.1 mm off |
+
+The two rows do not show what training alone achieved: the second version had more demonstrations, the program's help and the distance to both circles, which the first did not get. How well it does without the help has not been measured fairly yet. The 16 of 16 is the latest test, after several rounds of tuning on some of the same boards.
 
 ## Results
 
@@ -97,6 +121,8 @@ flowchart TB
 | 3 (film above) | Qwen3.8 27B, thinking | Qwen3 4B | 9 | Black | 2.7 mm | 0 |
 | 4 | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 23 | Black | 2.2 mm | 0 |
 | 5 | Claude Opus 5.6, thinking | Gemini 4 Neon, thinking | 54 | Draw | not measured | 0 |
+
+Games 1 to 5 were played before GR00T was trained, with a program moving the arms.
 
 The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step.
 
@@ -111,7 +137,7 @@ Game 5 ended when the stones ran out: each side has 27. By then neither side had
 ## Limits
 
 - Simulation only.
-- The arms are program-controlled in every game so far.
+- GR00T has not finished a full game yet, and it needs the program's help over the last 3 cm.
 - The positions of the board, the camera and the arm bases are given.
 - The simulator's true stone positions are used for two things: scoring afterwards and filtering the training demonstrations. They never steer the arms.
 - The 5 cells always include the program's best one or two, so the model chooses a move but does not search for one.
@@ -119,8 +145,8 @@ Game 5 ended when the stones ran out: each side has 27. By then neither side had
 
 ## Next
 
-- GR00T places a single stone reliably
-- GR00T places the stones in a full game
+- A full game with GR00T moving the arms, and a new film of it
+- GR00T places the stones without the program's help
 
 ## Credits
 
