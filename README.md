@@ -1,6 +1,6 @@
 # RoboGomoku
 
-**Two simulated robot arms play gomoku with real-size Go stones. Each side has its own language model, which chooses the move and says a line about it.**
+**Two simulated robot arms play gomoku with real-size Go stones. Each side has its own language model, which chooses the move and says a line about it. You can also [take black yourself](#play-against-it) and play against one.**
 
 ![Two robot arms take turns placing Go stones until white has five in a row](media/match_preview.webp)
 
@@ -10,7 +10,7 @@ Black is Qwen3.8 27B, white is DeepSeek V4.1 Flash, and both think before they c
 
 The film runs at 2× simulation time. The simulation is paused while a language model thinks or GR00T works out its next motion, and those pauses are not shown. The arm maker's marks are painted over.
 
-This repository holds the design and the film. The source code is not included.
+This repository holds the design and the films. The source code is not included.
 
 <details>
 <summary>What the on-screen text says</summary>
@@ -36,6 +36,41 @@ What the models say, in the box of each side:
 | 10, white | 我直接連成五子，先贏下這局。 | Five in a row, this game is mine |
 
 The caption at the bottom ("第 8 手 小白：連成四顆": move 8, white, four in a row) is written by the program after the move. It is not the model's reason.
+
+</details>
+
+## Play against it
+
+![A person clicks cells on a web page, two robot arms place the stones, and black gets five in a row](media/human_preview.webp)
+
+A person plays black against DeepSeek V4.1 Flash. Click an empty cell on the web page and one arm places your black stone; DeepSeek answers and the other arm places a white one. The person won this game on move 35. The preview shows moves 1–2 and 33–35; [download the whole game (MP4, 6 MB)](media/human_vs_deepseek.mp4?raw=true).
+
+- **The person may click any empty cell.** DeepSeek picks from 5 cells, as in the other games, and thinks before it answers. It starts thinking while the arm is still placing the black stone.
+- **A program moved both arms in this game, not GR00T.** The arms carry a different gripper from the one GR00T was trained with. Every stone after the first was placed on the first try.
+- **The first stone took three tries.** The game started in an experimental mode in which another robot model moves the arm part of the way. That failed twice on move 1, a program placed the stone on the third try, and the mode was switched off after move 2. The film starts at the third try. The coloured mats under the stones belong to that mode.
+
+The film runs at 4× simulation time, and waiting for the person or for DeepSeek is cut out. The board and text on the right are redrawn from the game's log to look like the web page; the mouse pointer is drawn too, at the cell that was clicked. The makers' marks on the arms and grippers are painted over.
+
+<details>
+<summary>What the on-screen text says</summary>
+
+| On screen | Meaning |
+|---|---|
+| 跟 DeepSeek 下五子棋 | Play gomoku against DeepSeek |
+| 黑棋是人，在網頁上點一格就下。 | Black is a person, who clicks a cell on the web page to play. |
+| 輪到你，點一格 | Your turn, click a cell |
+| 手臂正在幫你放棋子 | The arm is placing your stone |
+| 手臂正在放 DeepSeek 的棋子 | The arm is placing DeepSeek's stone |
+| 你贏了！ | You win! |
+| 4 倍速，等待的時間已剪掉 | 4× speed, waiting time cut out |
+
+The lines under the board are DeepSeek's own, one per move. Three of them:
+
+| Move | Line | Meaning |
+|---|---|---|
+| 2 | 我先貼住對方，穩住中路。 | I'll stay close to you and hold the middle |
+| 24 | 我先堵住對方的四連，別讓他成五。 | I block the four in a row so it can't become five |
+| 34 | 先堵一端，順手連我的棋子，冷靜撐住。 | I block one end, link up my own stones and stay calm |
 
 </details>
 
@@ -143,13 +178,14 @@ The first version is not a like-for-like comparison: it was tested on other boar
 | 5 | Claude Opus 5.6, thinking | Gemini 4 Neon, thinking | 54 | Draw | not measured | 0 |
 | 6 (GR00T) | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 17 | Black | 8.8 mm | 0 |
 | 7 (GR00T) | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 21 | Black | 6.1 mm | 0 |
-| 8 (GR00T, film above) | Qwen3.8 27B, thinking | DeepSeek V4.1 Flash, thinking | 10 | White | 8.9 mm | 0 |
+| 8 (GR00T, first film) | Qwen3.8 27B, thinking | DeepSeek V4.1 Flash, thinking | 10 | White | 8.9 mm | 0 |
+| 9 (second film) | A person | DeepSeek V4.1 Flash, thinking | 35 | Black | not measured | 2 |
 
-A program moved the arms in games 1 to 5, before GR00T was trained. GR00T moved them in games 6 to 8, with the program's help.
+A program moved the arms in games 1 to 5, before GR00T was trained. GR00T moved them in games 6 to 8, with the program's help. In game 9 a program moved them again, apart from the experimental mode in its first two moves.
 
-The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step.
+The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step, and game 9 did not include it.
 
-Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 8 use the 5 mixed cells described above.
+Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 9 use the 5 mixed cells described above, except that the person in game 9 could play anywhere.
 
 So few games are not enough to say that one model plays better than another. The conditions were not equal either: black always moves first, Qwen3.8 27B could think for up to 1500 tokens a move (750 in game 8), Nemotron for up to 4000, DeepSeek had 6000 for thinking and answer together, and Qwen3 4B did not think at all. In game 5 both models ran at high thinking effort.
 
@@ -171,7 +207,7 @@ Two more games were stopped by hand between games 7 and 8, after 6 and 13 stones
 - The positions of the board, the camera and the arm bases are given.
 - The simulator's true stone positions are used for two things: scoring afterwards and filtering the training demonstrations. They never steer the arms.
 - The 5 cells always include the program's best one or two, so the model chooses a move but does not search for one.
-- A model's line does not always match its move. On move 9 of the film black says it blocks the diagonal, but its stone is not on that diagonal.
+- A model's line does not always match its move. On move 9 of the first film black says it blocks the diagonal, but its stone is not on that diagonal.
 
 ## Next
 
