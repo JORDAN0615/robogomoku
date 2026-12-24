@@ -2,13 +2,13 @@
 
 **Two simulated robot arms play gomoku with real-size Go stones. Each side has its own language model, which chooses the move and says a line about it.**
 
-![Two robot arms take turns placing Go stones until black has five in a row](media/match_preview.webp)
+![Two robot arms take turns placing Go stones until white has five in a row](media/match_preview.webp)
 
-Black is Qwen3.8 27B, white is Qwen3 4B. Black wins on move 9. The preview shows moves 1–2 and 7–9; [download the whole game (720p MP4, 3 MB)](media/match.mp4?raw=true).
+Black is Qwen3.8 27B, white is DeepSeek V4.1 Flash, and both think before they choose. White wins on move 10, after black overlooks the cell it had to block. The preview shows moves 1–2 and 8–10; [download the whole game (720p MP4, 3 MB)](media/match.mp4?raw=true).
 
-**[GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) is now trained to move the arms.** It has placed all 17 stones of a full game without a retry, with a program helping over the last 3 cm. Without that help it placed 3 of 16 stones in a test. The film shows an earlier game, from before GR00T was trained, when a program still moved the arms.
+**[GR00T N1.7](https://github.com/NVIDIA/Isaac-GR00T) moves the arms in this film, with a program helping over the last 3 cm.** Together they have placed all 48 stones of three full games without a retry. Without that help GR00T placed 3 of 16 stones in a test.
 
-The film runs at 2× simulation time. The simulation is paused while a model thinks, and those pauses are not shown. The arm maker's marks are painted over.
+The film runs at 2× simulation time. The simulation is paused while a language model thinks or GR00T works out its next motion, and those pauses are not shown. The arm maker's marks are painted over.
 
 This repository holds the design and the film. The source code is not included.
 
@@ -18,23 +18,24 @@ This repository holds the design and the film. The source code is not included.
 | On screen | Meaning |
 |---|---|
 | 小黑 / 小白 | Black / White |
-| 手臂：程式控制 | Arms: program-controlled |
+| 手臂：GR00T N1.7（最後幾公分由程式幫忙對準） | Arms: GR00T N1.7 (a program helps with alignment over the last few centimetres) |
 | 相機讀到的棋盤 | The board as the camera reads it |
 | 可以選的 5 格 | The 5 cells on offer (yellow dots) |
 | 預定落點（還沒放） | Chosen cell, stone not placed yet (red ring) |
-| 小黑 連成五顆，獲勝！ | Black has five in a row and wins! |
+| 漏看了關鍵的一格 | Overlooked the key cell |
+| 小白 連成五顆，獲勝！ | White has five in a row and wins! |
 
 What the models say, in the box of each side:
 
 | Move | Line | Meaning |
 |---|---|---|
-| 1, black | 我直接佔中，這盤我贏定了！ | Straight to the centre. This game is mine! |
-| 2, white | 我佔中央，穩住陣腳 | I take the centre and hold steady |
-| 7, black | 我衝到底，你擋不住！ | I'm going all the way, you can't stop me! |
-| 8, white | 我穩住中線，防對方擴張 | I hold the middle line and keep you from spreading |
-| 9, black | 我這下五連直接贏，爽！ | Five in a row, I win. Sweet! |
+| 1, black | 我就是要佔中心，誰擋誰死！ | I'm taking the centre, and nobody gets in my way! |
+| 2, white | 我先佔斜線要衝，穩住中路再伺機反制。 | I take the key diagonal, hold the middle and wait to strike back |
+| 8, white | 我先逼你擋一手，順便搶回節奏。 | I force you to block and take back the initiative |
+| 9, black | 我擋你斜線，順便逼你分心！ | I block your diagonal and distract you too! |
+| 10, white | 我直接連成五子，先贏下這局。 | Five in a row, this game is mine |
 
-The caption at the bottom ("第 7 手 小黑：連成四顆，兩頭都空": move 7, black, four in a row with both ends open) is written by the program after the move. It is not the model's reason.
+The caption at the bottom ("第 8 手 小白：連成四顆": move 8, white, four in a row) is written by the program after the move. It is not the model's reason.
 
 </details>
 
@@ -44,8 +45,9 @@ The caption at the bottom ("第 7 手 小黑：連成四顆，兩頭都空": mov
 flowchart TB
     cam["Top camera<br/>finds the stones"] --> ref["Referee program<br/>rules, 5 cells, winner"]
     ref -->|board and 5 cells| llm["Language model<br/>one per side"]
-    llm -->|one cell, one line| arm["GR00T N1.7<br/>picks and places"]
-    arm --> sim["Isaac Sim"]
+    llm -->|one cell, one line| arm["GR00T N1.7<br/>10 hand positions a second"]
+    arm -->|where the hand should go| prog["Program<br/>corrects them near the stone,<br/>turns them into joint motion"]
+    prog -->|one target at a time| sim["Isaac Sim<br/>two arms, board, stones"]
     sim --> cam
 ```
 
@@ -61,7 +63,7 @@ One move goes like this:
 |---|---|---|
 | Finding stones, reading the board | Program | Colour and size of each blob in one overhead image |
 | Listing the 5 cells | Program | A small gomoku scorer |
-| Choosing the cell, writing the line | Language model | [Qwen](https://github.com/QwenLM) and Nemotron, self-hosted; Claude Opus and Gemini as cloud services |
+| Choosing the cell, writing the line | Language model | [Qwen](https://github.com/QwenLM), Nemotron and DeepSeek, self-hosted; Claude Opus and Gemini as cloud services |
 | Picking up and placing the stone | GR00T N1.7 | Fine-tuned on demonstrations, see below |
 | Centring the hand at the end, closing the fingers | Program | Uses the stone's position from the top camera |
 | Joint motion | Program | Damped least squares inverse kinematics, 120 times a second |
@@ -85,10 +87,12 @@ flowchart TB
 
 1. **Record.** A program-controlled arm places stones on random boards. Ten times a second, a front view, a wrist view, the hand position, the finger opening and the command are saved.
 2. **Filter.** A demonstration is kept only if the stone lands flat within 5 mm of its cell and no other stone moves more than 2 mm.
-3. **Mark.** Both views get a green circle around the stone to pick up and a red circle on the target cell, so GR00T only has to learn the movement, not the game. The top camera supplies the stone's position.
+3. **Mark.** Both views get a green circle around the stone to pick up and a red circle on the target cell, so GR00T only has to learn the movement, not the game. The top camera supplies the stone's position. The written instruction is the same every time: "Pick up the stone in the green circle and place it on the red circle."
 4. **Fine-tune.** Only the action part of GR00T is trained; its vision and language parts stay unchanged. The training runs for 6000 steps.
 
 ### How GR00T and the program share one move
+
+GR00T never drives the joints itself. It proposes hand positions, the program corrects them, and the arm only ever receives one target. That is why the two do not pull against each other.
 
 ```mermaid
 sequenceDiagram
@@ -110,7 +114,9 @@ sequenceDiagram
 
 The program's two centring steps happen while GR00T is moving the arm. They start once the hand is low and within 3 cm of the stone or the cell, and the pull towards the centre gets stronger the lower the hand is.
 
-GR00T and the program work in a loop of 0.4 seconds. GR00T gets the two views, the hand position, the finger opening and the distance to both circles, and predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first 4, corrected if the hand is close, and then GR00T looks again. It is not told about the corrections; it carries on from what it sees. The program also keeps the wrist pointing down.
+GR00T and the program work in a loop of 0.4 seconds. GR00T gets the two views, the hand position, the finger opening and the distance to both circles, and predicts the next 16 hand positions, 1.6 seconds of motion. The arm follows the first 4, corrected if the hand is close, and then GR00T looks again. While the program closes the fingers, GR00T is not asked, and the rest of its last plan is dropped. It is not told about the corrections; it carries on from what it sees. The program also keeps the wrist pointing down.
+
+An answer from GR00T takes about 0.3 seconds: 0.29 at the median and 0.45 at most over the 261 requests of game 7. The simulation stands still during that time, so the arm continues from exactly where it was.
 
 ### Tests
 
@@ -132,41 +138,48 @@ The first version is not a like-for-like comparison: it was tested on other boar
 |---|---|---|---|---|---|---|
 | 1 | Qwen3.8 27B | Qwen3.8 27B | 35 | Black | 3.8 mm | 0 |
 | 2 | Qwen3.8 27B, thinking | Qwen3 4B | 11 | Black | 2.1 mm | 0 |
-| 3 (film above) | Qwen3.8 27B, thinking | Qwen3 4B | 9 | Black | 2.7 mm | 0 |
+| 3 | Qwen3.8 27B, thinking | Qwen3 4B | 9 | Black | 2.7 mm | 0 |
 | 4 | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 23 | Black | 2.2 mm | 0 |
 | 5 | Claude Opus 5.6, thinking | Gemini 4 Neon, thinking | 54 | Draw | not measured | 0 |
 | 6 (GR00T) | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 17 | Black | 8.8 mm | 0 |
+| 7 (GR00T) | Qwen3.8 27B, thinking | Nemotron 3.5 Lightning 30B, thinking | 21 | Black | 6.1 mm | 0 |
+| 8 (GR00T, film above) | Qwen3.8 27B, thinking | DeepSeek V4.1 Flash, thinking | 10 | White | 8.9 mm | 0 |
 
-A program moved the arms in games 1 to 5, before GR00T was trained. GR00T moved them in game 6, with the program's help.
+A program moved the arms in games 1 to 5, before GR00T was trained. GR00T moved them in games 6 to 8, with the program's help.
 
 The grid lines are 40 mm apart and a stone is 22 mm across. Errors are measured against the simulator after the game; game 5 stopped before that step.
 
-Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 6 use the 5 mixed cells described above.
+Game 1 used an easier setup: the program ranked its best cells and gave its reasons, and the model picked from those. Games 2 to 8 use the 5 mixed cells described above.
 
-One or two games are too few to say that one model plays better than another. The conditions were not equal either: black always moves first, Qwen3.8 27B could think for up to 1500 tokens a move, Nemotron for up to 4000, and Qwen3 4B did not think at all. In game 5 both models ran at high thinking effort.
+So few games are not enough to say that one model plays better than another. The conditions were not equal either: black always moves first, Qwen3.8 27B could think for up to 1500 tokens a move (750 in game 8), Nemotron for up to 4000, DeepSeek had 6000 for thinking and answer together, and Qwen3 4B did not think at all. In game 5 both models ran at high thinking effort.
 
 In game 4, white overlooked a cell it had to block on move 22, and black won on the next move.
 
 Game 5 ended when the stones ran out: each side has 27. By then neither side had more than two stones in any line that could still become five. Neither missed a win or a cell it had to block. White's moves 50 and 54 were not its own: the model ran past its 140-second limit twice in a row, so the program picked one of the 5 cells at random.
 
-In game 6 GR00T placed every stone, and the program never had to take over a whole move. The largest error was on move 11: the right cell, but 8.8 mm off, more than in the 16-board test. The program lowered the hand before every grip, by 9.5 mm on average and 14.0 mm at most. Its centring corrections averaged 3.9 mm and reached 19.7 mm. This was the second start: in the first, GR00T's first 5 tries failed, so the run was stopped and the step that lowers the hand before gripping was added.
+In game 8, white's move 8 made four in a row that black could still stop at G1. G1 was one of black's 5 cells, but black played G6 and white won. Black's thinking limit had been halved for this game, which may have played a part: asked about the same position 8 more times with each limit, Qwen blocked 5 times with the halved one and 7 times with the full one.
+
+In games 6 to 8 GR00T placed all 48 stones, and the program never had to take over a whole move. Every stone landed on the right cell, but up to 8.9 mm off centre, more than in the 16-board test. The program lowered the hand before every grip, by 9 to 10 mm on average and 15.7 mm at most. Its centring corrections averaged about 4 mm and reached 21.5 mm. Game 6 was the second start: in the first, GR00T's first 5 tries failed, so the run was stopped and the step that lowers the hand before gripping was added.
+
+Two more games were stopped by hand between games 7 and 8, after 6 and 13 stones, and are not in the table. GR00T placed those 19 stones without a retry too. In the second one neither model was allowed to think: black gave no usable answer on move 5, so the program picked a cell at random, and white overlooked a key cell on move 10.
 
 ## Limits
 
 - Simulation only.
-- GR00T needs the program's help over the last 3 cm, and it has played only one full game.
+- GR00T needs the program's help over the last 3 cm, and it has played only three full games.
+- The simulation waits about 0.3 seconds for GR00T after every 0.4 seconds of motion. A real arm would have to stop each time, or GR00T would have to plan while the arm moves. That is not built yet.
 - The positions of the board, the camera and the arm bases are given.
 - The simulator's true stone positions are used for two things: scoring afterwards and filtering the training demonstrations. They never steer the arms.
 - The 5 cells always include the program's best one or two, so the model chooses a move but does not search for one.
-- A model's line does not always match its move. On move 2 white says it takes the centre, but it plays two cells to the side.
+- A model's line does not always match its move. On move 9 of the film black says it blocks the diagonal, but its stone is not on that diagonal.
 
 ## Next
 
-- A film of the game GR00T played
 - GR00T places the stones without the program's help
+- GR00T plans while the arm is moving
 
 ## Credits
 
 Built by Jordan Tseng, after [RoboPoly](https://github.com/JORDAN0615/robopoly), where two mobile robots play Monopoly.
 
-Isaac Sim, GR00T and Nemotron are NVIDIA technologies; Qwen is an open-weight model family. Other third-party components belong to their respective owners.
+Isaac Sim, GR00T and Nemotron are NVIDIA technologies; Qwen and DeepSeek are open-weight model families. Other third-party components belong to their respective owners.
